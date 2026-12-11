@@ -3,6 +3,7 @@ import time
 import pytest
 
 from droplet import Droplet
+from droplet.core.exceptions import RateLimitExceededError, RateLimitNotFoundError
 
 
 @pytest.fixture
@@ -69,7 +70,7 @@ def test_increment_rate_limit_multiple_times(db):
 
 
 def test_increment_nonexistent_rate_limit(db):
-    with pytest.raises(ValueError, match="does not have a rate limit"):
+    with pytest.raises(RateLimitNotFoundError, match="does not have a rate limit"):
         db.increment_rate_limit("missing")
 
 
@@ -79,7 +80,7 @@ def test_increment_exceeding_limit(db):
     db.increment_rate_limit("api")
     db.increment_rate_limit("api")
 
-    with pytest.raises(ValueError, match="exceeded"):
+    with pytest.raises(RateLimitExceededError, match="exceeded"):
         db.increment_rate_limit("api")
 
     assert db.rate_limits["api"]["count"] == 2

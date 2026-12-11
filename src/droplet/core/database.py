@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Union
 from dataclasses import asdict
 
-from droplet.core.exceptions import DeserializationError
+from droplet.core.exceptions import DeserializationError, RateLimitExceededError, RateLimitNotFoundError
 from droplet.core.namespace import Namespace
 from droplet.core.types import SupportedType, _MISSING, T, UUID, StorageMode
 from droplet.core.serializer import serialize, deserialize
@@ -36,7 +36,10 @@ class Droplet:
     in-memory database state when opened.
     """
     
-    def __init__(self, path: Union[str, Path] = None, mode: StorageMode = 'memory') -> None:
+    def __init__(self, 
+            path: Union[str, Path] = None, 
+            mode: StorageMode = 'memory',
+        ) -> None:
         """
         Initialize a database.
 
@@ -478,20 +481,21 @@ class Droplet:
             key: Identifier of the rate limit to increment.
 
         Raises:
-            ValueError: If the rate limit does not exist or has been exceeded.
+            RateLimitExceededError: If the rate limit has exceeded.
+            RateLimitNotFoundError: If the rate limit does not exist.
         """
         key = self.__get_key(key, namespace)
         data = self.rate_limits.get(key, None)
         
         if data is None:
-            raise ValueError(f"'{key}' does not have a rate limit")
+            raise RateLimitNotFoundError(f"'{key}' does not have a rate limit.")
 
         current_time = time.time()
         expiration = data['exp']
 
         if current_time < expiration:
-            if data['count'] == data['limit']:
-                raise ValueError(f"'{key}' has exceeded it's rate limit")
+            if data['count'] >= data['limit']:
+                raise RateLimitExceededError(f"'{key}' has exceeded it's rate limit.")
             data['count'] += 1
         else:
             data['count'] = 1
