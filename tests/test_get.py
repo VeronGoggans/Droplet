@@ -2,7 +2,7 @@
 import pytest
 
 from dataclasses import dataclass
-from src.droplet.core.database import Droplet
+from droplet import Droplet
 
 
 @dataclass

@@ -57,11 +57,7 @@ class Namespace:
 
 
     def rate_limit(self, key: str, limit: int = 0, window: int = 0) -> None:
-        self._db.rate_limit(key, limit, window, self.name)
-
-
-    def increment_rate_limit(self, key: str) -> None:
-        self._db.increment_rate_limit(key, self.name)
+        self._db.consume_rate_limit(key, limit, window, self.name)
 
 
     def increment(self, key: str, amount: int = 1) -> int:

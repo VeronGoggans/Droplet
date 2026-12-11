@@ -3,8 +3,7 @@ import time
 import pytest
 
 from dataclasses import dataclass, asdict
-from src.droplet.core.database import Droplet
-
+from droplet import Droplet
 
 @dataclass
 class User:

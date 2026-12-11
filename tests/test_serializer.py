@@ -1,7 +1,7 @@
 import pytest
 import uuid
 
-from src.droplet.core.serializer import serialize, deserialize
+from droplet.core.serializer import serialize, deserialize
 
 
 @pytest.mark.parametrize(

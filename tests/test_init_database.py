@@ -1,8 +1,7 @@
 import pytest
 
 from pathlib import Path
-from src.droplet.core.database import Droplet
-
+from droplet import Droplet
 
 
 def test_init_with_none():

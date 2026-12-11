@@ -1,7 +1,7 @@
 
 import pytest
 
-from src.droplet.core.database import Droplet
+from droplet import Droplet
 
 
 @pytest.fixture

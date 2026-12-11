@@ -35,3 +35,10 @@ Issues = "https://github.com/VeronGoggans/Droplet/issues"
 
 [project.scripts]
 droplet = "droplet.cli.main:main"
+droplet-server = "droplet.server.cli:main"
+
+[project.optional-dependencies]
+server = [
+    "fastapi",
+    "uvicorn[standard]"
+]

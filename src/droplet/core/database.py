@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Union
 from dataclasses import asdict
 
-from droplet.core.exceptions import DeserializationError, RateLimitExceededError, RateLimitNotFoundError
+from droplet.core.exceptions import DeserializationError, RateLimitExceededError
 from droplet.core.namespace import Namespace
 from droplet.core.types import SupportedType, _MISSING, T, UUID, StorageMode
 from droplet.core.serializer import serialize, deserialize
@@ -36,10 +36,7 @@ class Droplet:
     in-memory database state when opened.
     """
     
-    def __init__(self, 
-            path: Union[str, Path] = None, 
-            mode: StorageMode = 'memory',
-        ) -> None:
+    def __init__(self, path: Union[str, Path] = None, mode: StorageMode = 'memory') -> None:
         """
         Initialize a database.
 
@@ -332,6 +329,7 @@ class Droplet:
         """        
         self.data = {}
         self.expirations = {}
+        self.rate_limits = {}
 
         if self.mode == 'memory':
             return
@@ -437,69 +435,48 @@ class Droplet:
             The size of the database file in bytes.
         """
         return self.path.stat().st_size
-    
 
 
-    def rate_limit(self, key: str, limit: int = 0, window: int = 0, namespace: str = '') -> None:
+
+    def consume_rate_limit(self, key: str, limit: int = 0, window: int = 0, namespace: str = '') -> None:
         """
-        Create or configure a rate limit for a key.
+        Atomically check and consume a rate limit.
 
-        Args:
-            key: Identifier for the rate limit.
-            limit: Maximum number of allowed requests per window.
-            window: Rate limit duration in seconds.
+        Creates the rate limit if it doesn't exist.
 
         Raises:
-            ValueError: If limit or window is not a positive integer.
+            RateLimitExceededError: If the rate limit has exceeded.
         """
         key = self.__get_key(key, namespace)
-
+        
         if not isinstance(limit, int) or not isinstance(window, int):
             raise ValueError(f'Limit and window must be of type {type(1)}')
 
         if limit < 1 or window < 1:
             raise ValueError('Limit and window must be positive integers')
 
-        self.rate_limits[key] = {
-            'count': 0,
-            'limit': limit,
-            'window': window,
-            'exp': time.time() + window
-        }
-
-
-
-    def increment_rate_limit(self, key: str, namespace: str = '') -> None:
-        """
-        Record a request against an existing rate limit.
-
-        Increments the request count if the limit has not been reached.
-        Resets the counter and starts a new window if the previous window
-        has expired.
-
-        Args:
-            key: Identifier of the rate limit to increment.
-
-        Raises:
-            RateLimitExceededError: If the rate limit has exceeded.
-            RateLimitNotFoundError: If the rate limit does not exist.
-        """
-        key = self.__get_key(key, namespace)
         data = self.rate_limits.get(key, None)
-        
+
         if data is None:
-            raise RateLimitNotFoundError(f"'{key}' does not have a rate limit.")
+            data = {
+                'count': 0,
+                'limit': limit,
+                'window': window,
+                'exp': time.time() + window
+            }
+            self.rate_limits[key] = data
+            
 
         current_time = time.time()
         expiration = data['exp']
 
-        if current_time < expiration:
-            if data['count'] >= data['limit']:
-                raise RateLimitExceededError(f"'{key}' has exceeded it's rate limit.")
-            data['count'] += 1
-        else:
-            data['count'] = 1
-            data['exp'] = current_time + data['window'] 
+        if current_time > expiration:
+            data['count'] = 0
+            data['exp'] = current_time + data['window']
+        
+        if data['count'] >= data['limit']:
+            raise RateLimitExceededError(f"'{key}' has exceeded it's rate limit.")
+        data['count'] += 1
 
 
 
